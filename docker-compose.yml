@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: cms-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-strapi}
+      POSTGRES_USER: ${DATABASE_USERNAME:-strapi}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-strapi}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - cms-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U strapi"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  strapi:
+    build:
+      context: ./apps/strapi-gallery
+      dockerfile: Dockerfile
+    container_name: cms-strapi
+    ports:
+      - "1337:1337"
+    environment:
+      NODE_ENV: development
+      DATABASE_CLIENT: postgres
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${DATABASE_NAME:-strapi}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-strapi}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-strapi}
+      DATABASE_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET:-tobereplacedbyjwtsecret}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-tobereplacedbyadminjwtsecret}
+      APP_KEYS: ${APP_KEYS:-key1,key2}
+      API_TOKEN_SALT: ${API_TOKEN_SALT:-tobereplacedbyapitokensalt}
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/adjIB86FpyMeAdwT/webhook/image-analysis
+    volumes:
+      - ./apps/strapi-gallery:/opt/app
+      - /opt/app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - cms-network
+
+  gemini-api:
+    build:
+      context: ./apps/gemini-api
+      dockerfile: Dockerfile
+    container_name: cms-gemini-api
+    ports:
+      - "8000:8000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      USE_VERTEX_AI: ${USE_VERTEX_AI:-true}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+      GOOGLE_CLOUD_LOCATION: ${GOOGLE_CLOUD_LOCATION:-us-central1}
+      GOOGLE_APPLICATION_CREDENTIALS: /gcloud/application_default_credentials.json
+    volumes:
+      - ${HOME:-~}/.config/gcloud:/gcloud:ro
+    networks:
+      - cms-network
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: cms-n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=n8n
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://n8n:5678
+      - GENERIC_TIMEZONE=UTC
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./apps/n8n/workflows:/backup/workflows
+    entrypoint: /bin/sh -c "n8n import:workflow --separate --input=/backup/workflows && n8n publish:workflow --id=adjIB86FpyMeAdwT && exec n8n"
+    depends_on:
+      - strapi
+      - gemini-api
+    networks:
+      - cms-network
+
+volumes:
+  postgres_data:
+  n8n_data:
+
+networks:
+  cms-network:
+    name: cms-network
+    driver: bridge

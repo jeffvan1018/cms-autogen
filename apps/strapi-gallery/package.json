@@ -1,0 +1,28 @@
+{
+  "name": "strapi-gallery",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Customized Strapi Image Gallery",
+  "scripts": {
+    "develop": "strapi develop",
+    "start": "strapi start",
+    "build": "strapi build",
+    "strapi": "strapi"
+  },
+  "dependencies": {
+    "@strapi/strapi": "4.24.2",
+    "@strapi/plugin-users-permissions": "4.24.2",
+    "pg": "^8.11.5",
+    "axios": "^1.6.8",
+    "better-sqlite3": "8.6.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^5.3.4",
+    "styled-components": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0 <=20.x.x",
+    "npm": ">=6.0.0"
+  },
+  "license": "MIT"
+}
